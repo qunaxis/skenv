@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validate a commit message against Conventional Commits 1.0.0 as used by
-# skenv (PRD V1). Usage: check-commit-msg.sh <file>   (lefthook commit-msg)
+# skenv. Usage: check-commit-msg.sh <file>   (lefthook commit-msg)
 #                        check-commit-msg.sh -        (message on stdin)
 set -euo pipefail
 

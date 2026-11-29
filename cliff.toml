@@ -1,5 +1,5 @@
 # git-cliff: next version, CHANGELOG.md and release notes from Conventional
-# Commits (PRD V3-V5). CHANGELOG.md is generated; never edit it by hand.
+# Commits. CHANGELOG.md is generated; never edit it by hand.
 
 [changelog]
 header = """

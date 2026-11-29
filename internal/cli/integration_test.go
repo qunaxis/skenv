@@ -579,7 +579,7 @@ func TestConcurrentRunIsRejected(t *testing.T) {
 }
 
 // doctor warns about checkouts whose template_version is older than the
-// templates of the installed skenv (PRD v0.2).
+// templates of the installed skenv.
 func TestDoctorWarnsAboutOldTemplateVersion(t *testing.T) {
 	w := newWorld(t)
 	w.standard("\n[repository]\ntemplate_version = \"0.1.0\"\nvisibility = \"private\"\n")
@@ -594,9 +594,8 @@ func TestDoctorWarnsAboutOldTemplateVersion(t *testing.T) {
 	}
 }
 
-// Coordinator decision beyond the PRD: user.unmanaged hides paths of other
-// tools (e.g. the peon-ping brew package) from doctor, and sync/link never
-// touch them, not even with --adopt.
+// user.unmanaged hides paths of other tools (e.g. the peon-ping brew package)
+// from doctor, and sync/link never touch them, not even with --adopt.
 func TestUnmanaged(t *testing.T) {
 	w := newWorld(t)
 	rev := w.standard("")
