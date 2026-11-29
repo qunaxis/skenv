@@ -22,7 +22,7 @@ func newRepoWorld(t *testing.T) (*world, string) {
 	return w, repo
 }
 
-// Acceptance (PRD v0.2): init → check = 0; hand edit of a managed file →
+// Acceptance: init → check = 0; hand edit of a managed file →
 // check = 1; apply → check = 0; local AGENTS.md text outside the block
 // survives apply.
 func TestRepoInitCheckApply(t *testing.T) {
@@ -134,7 +134,7 @@ func TestLintCommand(t *testing.T) {
 	w.mustRun(1, "lint", "--staged")
 }
 
-// Acceptance (PRD v0.2): lefthook rejects a commit of a skill that breaks
+// Acceptance: lefthook rejects a commit of a skill that breaks
 // L1-L6. Runs the real hook, so it needs lefthook and gitleaks.
 func TestLefthookRejectsBadSkill(t *testing.T) {
 	for _, tool := range []string{"lefthook", "gitleaks", "go"} {

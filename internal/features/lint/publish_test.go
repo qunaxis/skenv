@@ -30,7 +30,7 @@ func publishable(extra string) string {
 	return "---\nname: demo\ndescription: Demo.\nlicense: MIT\nmetadata:\n  source: original\n" + extra + "---\n# Demo\n"
 }
 
-// Acceptance (PRD v0.3): lint --publish rejects metadata.source book and a
+// Acceptance: lint --publish rejects metadata.source book and a
 // missing license (here) and a stop-list phrase (TestScanDenylist); each has
 // a passing counterpart.
 func TestPublish(t *testing.T) {

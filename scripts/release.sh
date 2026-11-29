@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a release from Conventional Commits (PRD V3-V8):
+# Cut a release from Conventional Commits:
 #   version (git-cliff) -> CHANGELOG.md -> "chore(release): vX.Y.Z"
 #   -> annotated tag -> push -> goreleaser with git-cliff release notes.
 # Safe to rerun until the tag exists: a pending release commit is reused.

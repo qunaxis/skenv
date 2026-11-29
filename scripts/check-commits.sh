@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check every commit in a revision range with check-commit-msg.sh (PRD V2).
+# Check every commit in a revision range with check-commit-msg.sh.
 # Usage: check-commits.sh <range>   e.g. origin/main..HEAD, or a single ref
 # for "all commits reachable from it".
 set -euo pipefail
