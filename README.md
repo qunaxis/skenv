@@ -27,6 +27,7 @@
 - [Getting started](#getting-started)
 - [Documentation](#documentation)
 - [Agent skill](#agent-skill)
+- [For agents in other repositories](#for-agents-in-other-repositories)
 - [Roadmap](#roadmap)
 - [Contribute](#contribute)
 
@@ -284,6 +285,64 @@ publishing a skill, and what to do for each `skenv doctor` class.
 ```sh
 skenv vendor add qunaxis/skenv --path skills/skenv
 ```
+
+## For agents in other repositories
+
+When an agent working in another repository should ask about skenv, and
+what to bring.
+
+**Scope.** The skenv CLI and what it manages on one machine: the store
+`~/.agents/skills`, links in `~/.claude/skills` and `~/.pi/agent/skills`,
+`config.toml`, `state.json` and the autostart of `sync`; skills pinned in a
+project (`[project]`); `skenv lint`; repository templates (`skenv repo`). No
+hosts, services or network: at runtime it only calls `git`.
+
+**Ask here about:**
+
+- installing, updating or removing a third-party skill (`skenv vendor
+  add|update|remove`, pinning to a SHA);
+- pinning skills in your project (`[project]`), what to commit, checking it
+  in CI with `skenv doctor`;
+- a `skenv doctor` class (conflict, unmanaged, wrong-rev, dirty, unpushed…)
+  and how to fix it;
+- why an agent does not see a skill, or sees the wrong one (`skenv config
+  show`, machine rules, include/exclude, `unmanaged`);
+- creating a skill (`skenv new`) and passing `skenv lint` / `skenv lint
+  --publish`;
+- wiring a skills repository to templates and CI (`skenv repo
+  init|apply|upgrade|check`, self-hosted runners, GitLab with a host alias);
+- `repo` forms for self-hosted git (`[user.git_hosts.<alias>]`) and access to
+  private repositories;
+- setting up another machine (`skenv clone`, `skenv use`, `skenv autostart`);
+- a bug or a feature request for the CLI itself.
+
+**Not here:** what a particular skill does and the contents of your skills
+manifest (ask the repository that holds them; `skenv doctor --json` shows its
+path in `manifest`); agent settings, hooks and MCP; `npx skills add` and hand
+copies, which skenv reports as `unmanaged` or `conflict`.
+
+**What the maintainer does:** changes code, docs, schemas and templates of
+this repository through a PR with `make check`. Only advises on anything run
+against a real `$HOME` (`sync`, `link`, `init`, `clone`, `use`, `autostart`)
+and on changes to someone else's manifest. Releases are cut by `make release`
+only.
+
+**Put in the request:** `skenv version` (and
+`repository.template_version` from `skenv.toml` for a project); `skenv doctor
+--json` or its text and `skenv config show` for "why is it not installed";
+the relevant part of `skenv.toml` (`[user]`, `[project]` or `[repository]`);
+the exact command with flags, its output and exit code (0 in sync, 1 drift,
+2 could not run); for CI — GitHub or GitLab, public or private, which runner.
+Mask credentials in URLs.
+
+**Read first:** [`skills/skenv/SKILL.md`](skills/skenv/SKILL.md) and its
+`references/`, [docs/commands.md](docs/commands.md),
+[docs/getting-started.md](docs/getting-started.md),
+[docs/skenv-file.md](docs/skenv-file.md),
+[docs/configuration.md](docs/configuration.md),
+[docs/project-skills.md](docs/project-skills.md),
+[docs/repository.md](docs/repository.md), [docs/lint.md](docs/lint.md),
+[docs/conflicts.md](docs/conflicts.md), [docs/adr/](docs/adr/).
 
 ## Roadmap
 
