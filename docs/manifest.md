@@ -14,6 +14,7 @@ are [project skills](project-skills.md) instead.
 - [Selecting skills](#selecting-skills)
 - [Machine rules](#machine-rules)
 - [Agents and storage](#agents-and-storage)
+- [Files](#files)
 - [How vendoring works](#how-vendoring-works)
 - [Mapping to `skills-lock.json`](#mapping-to-skills-lockjson)
 
@@ -74,6 +75,9 @@ dir = "~/.agents/skills"         # optional, this is the default
 
 [user.machines."my-laptop"]      # optional, rules for one machine
 exclude = ["bpmn-process-modeler"]
+
+[user.files]                     # optional, single files linked into place (see Files)
+"~/.claude/CLAUDE.md" = "global/AGENTS.md"
 ```
 
 The keys of a checkout:
@@ -96,8 +100,8 @@ A relative `checkout_dir` resolves against the directory of the skenv file,
 `~/` against your home directory. `checkout_dir = "."` is the repository
 that holds the manifest, wherever it is cloned; `skenv init` writes that.
 The same holds for the other local paths of `[user]`: `storage.dir`,
-`agents.paths`, `agents.extra_dirs`, the `checkout_dirs` of machine rules
-and a `repo` that is a local path.
+`agents.paths`, `agents.extra_dirs`, the `checkout_dirs` of machine rules,
+the files that `files` points to and a `repo` that is a local path.
 
 > [!IMPORTANT]
 > `checkout_dir` must be where the repository is actually cloned (for
@@ -337,6 +341,36 @@ entry removes only the links skenv recorded there.
   Dependency clones are cached in `~/.cache/skenv/repos` (see
   [How vendoring works](#how-vendoring-works)).
 - **Backups** made by `--adopt` go to `~/.local/state/skenv/backup/<timestamp>/`.
+
+## Files
+
+`[user.files]` links single files into place, for example one instruction
+file shared by several agents. Each key is where the symlink goes, each
+value the file it points to:
+
+```toml
+[user.files]
+"~/.claude/CLAUDE.md"   = "global/AGENTS.md"
+"~/.codex/AGENTS.md"    = "global/AGENTS.md"
+"~/.pi/agent/AGENTS.md" = "global/AGENTS.md"
+```
+
+- A key starts with `~/` or is absolute; a relative key is an error, since
+  the link would then depend on where the manifest is cloned.
+- A value resolves like `checkout_dir`: a relative path against the
+  directory of the skenv file, `~/` against your home directory. Keep the
+  file in a checkout of the manifest, so `sync` pulls its changes.
+- `sync` and `link` create each link with an absolute destination and record
+  it in the state. A missing source file is an error and the link is not
+  created.
+- A file that is already at a key and that skenv did not create is a
+  `conflict`: inspect it, then `sync --adopt` moves it to the backup
+  directory and puts the link in its place.
+- `doctor` reports a link that is missing (`missing`), points elsewhere or
+  dangles (`broken-link`), or was replaced (`conflict`); its summary counts
+  the files next to the skills.
+- A key removed from `files` makes the next `sync` remove the link it
+  created, the same as a skill that left the manifest.
 
 ## How vendoring works
 

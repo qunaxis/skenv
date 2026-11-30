@@ -56,6 +56,11 @@ type Manifest struct {
 	// "<alias>:group/repo" in repo is a repository on that server. They
 	// live in the manifest so it resolves the same on every machine.
 	GitHosts Hosts `toml:"git_hosts" yaml:"git_hosts" json:"git_hosts"`
+	// Files links single files into place, such as the instruction files
+	// of agents: each key is where the symlink goes ("~/..." or an
+	// absolute path), each value the file it points to (relative to the
+	// directory of the skenv file, "~/..." or absolute).
+	Files map[string]string `toml:"files" yaml:"files" json:"files"`
 
 	// Dir is the directory of the skenv file: relative local paths resolve
 	// against it. Load sets it.
@@ -280,6 +285,7 @@ func (m *Manifest) Validate() error {
 	for _, d := range m.DependencyList() {
 		errs = append(errs, checkDependency("user.dependencies", d, m.GitHosts, SectionUser, m.Dir)...)
 	}
+	errs = append(errs, m.checkFiles()...)
 	for _, name := range slices.Sorted(maps.Keys(m.Machines)) {
 		mc := m.Machines[name]
 		where := fmt.Sprintf("user.machines.%s", docedit.QuoteKey(name))
@@ -291,6 +297,30 @@ func (m *Manifest) Validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// checkFiles checks user.files: a link path is in the home directory or
+// absolute, so it never depends on where the manifest is cloned, and no
+// two keys name the same path.
+func (m *Manifest) checkFiles() []error {
+	var errs []error
+	seen := map[string]string{}
+	for _, link := range slices.Sorted(maps.Keys(m.Files)) {
+		where := "user.files." + docedit.QuoteKey(link)
+		if !strings.HasPrefix(link, "~/") && !filepath.IsAbs(link) {
+			errs = append(errs, fmt.Errorf("%s: the link path must start with \"~/\" or be absolute", where))
+			continue
+		}
+		if m.Files[link] == "" {
+			errs = append(errs, fmt.Errorf("%s: the file it points to is empty", where))
+		}
+		clean := filepath.Clean(link)
+		if prev, ok := seen[clean]; ok {
+			errs = append(errs, fmt.Errorf("%s: the same path as %q", where, prev))
+		}
+		seen[clean] = link
+	}
+	return errs
 }
 
 // checkSelection validates an include/exclude pair.

@@ -36,7 +36,7 @@ func (e *UserScope) owned(p string) bool {
 		return false
 	}
 	switch entry.Kind {
-	case state.Link:
+	case state.Link, state.File:
 		return fi.Mode()&fs.ModeSymlink != 0
 	case state.VendorDir:
 		return fi.IsDir() && fileExists(filepath.Join(p, markerName))
@@ -44,10 +44,10 @@ func (e *UserScope) owned(p string) bool {
 	return false
 }
 
-// claim makes p available for a managed path. It returns false when p is an
-// unmanaged path that may not be replaced (a conflict, reported as an
-// error), and true when p is absent, managed, or was moved to the backup
-// directory under --adopt.
+// claim makes p available for a managed path of skill. It returns false
+// when p is an unmanaged path that may not be replaced (a conflict,
+// reported as an error), and true when p is absent, managed, or was moved
+// to the backup directory under --adopt.
 func (e *UserScope) claim(p, skill string) bool {
 	if e.isClaudeSynced(p) {
 		e.errorf("%s is managed by Claude and never touched by skenv", e.displayPath(p))
@@ -57,12 +57,18 @@ func (e *UserScope) claim(p, skill string) bool {
 		e.errorf("%s matches user.unmanaged and is never touched by skenv", e.displayPath(p))
 		return false
 	}
+	return e.claimPath(p, fmt.Sprintf("skill %q", skill))
+}
+
+// claimPath is claim without the rules of the skill directories; what
+// names the managed path in the conflict error.
+func (e *UserScope) claimPath(p, what string) bool {
 	if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) || e.owned(p) {
 		return true
 	}
 	if !e.opts.Adopt {
-		e.errorf("conflict: %s exists and is not managed by skenv (skill %q); inspect it, then rerun with --adopt to move it to %s and replace it",
-			e.displayPath(p), skill, e.displayPath(e.layout.Backup()))
+		e.errorf("conflict: %s exists and is not managed by skenv (%s); inspect it, then rerun with --adopt to move it to %s and replace it",
+			e.displayPath(p), what, e.displayPath(e.layout.Backup()))
 		return false
 	}
 	if err := e.backup(p); err != nil {
@@ -89,12 +95,13 @@ func (e *scope) backup(p string) error {
 }
 
 // placeSymlink creates or replaces the managed symlink p → dest atomically
-// (temporary name + rename, N2). The caller has claimed p.
-func (e *UserScope) placeSymlink(p, dest, skill string) error {
+// (temporary name + rename, N2) and records it as entry. The caller has
+// claimed p.
+func (e *UserScope) placeSymlink(p, dest string, entry state.Entry) error {
 	fi, err := os.Lstat(p)
 	if err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		if cur, _ := os.Readlink(p); cur == dest {
-			e.manage(p, state.Entry{Kind: state.Link, Skill: skill})
+			e.manage(p, entry)
 			return nil
 		}
 	}
@@ -105,7 +112,7 @@ func (e *UserScope) placeSymlink(p, dest, skill string) error {
 	if err := symlinkAtomic(p, dest); err != nil {
 		return err
 	}
-	e.manage(p, state.Entry{Kind: state.Link, Skill: skill})
+	e.manage(p, entry)
 	return nil
 }
 
@@ -182,11 +189,15 @@ func (e *UserScope) removeManaged(p string, entry state.Entry) {
 		}
 		return
 	}
-	why := "is no longer in the manifest"
-	if r, ok := e.unselected[entry.Skill]; ok {
-		why = "is " + r
+	if entry.Kind == state.File {
+		e.changef("remove %s (no longer in user.files)", e.displayPath(p))
+	} else {
+		why := "is no longer in the manifest"
+		if r, ok := e.unselected[entry.Skill]; ok {
+			why = "is " + r
+		}
+		e.changef("remove %s (skill %q %s)", e.displayPath(p), entry.Skill, why)
 	}
-	e.changef("remove %s (skill %q %s)", e.displayPath(p), entry.Skill, why)
 	if e.opts.DryRun {
 		return
 	}

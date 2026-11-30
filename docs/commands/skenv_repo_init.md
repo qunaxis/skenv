@@ -69,7 +69,7 @@ create AGENTS.md
 create .gitignore
 create .claude/settings.json
 ci github: the default, the repository has no origin; --ci overrides it
-repository templates 0.8.0 (public, ci github) set up in ~/src/public-skills
+repository templates 0.9.0 (public, ci github) set up in ~/src/public-skills
 git hooks need lefthook, uv, npx and gitleaks: found lefthook, uv, npx, gitleaks; missing none
 lefthook install: hooks active
 ```
@@ -88,7 +88,7 @@ create .markdownlint.yaml
 create AGENTS.md
 create .gitignore
 create .claude/settings.json
-repository templates 0.8.0 (private, ci gitlab) set up in ~/src/team-skills
+repository templates 0.9.0 (private, ci gitlab) set up in ~/src/team-skills
 CI jobs run on runners self-hosted, linux, docker (repository.ci.gitlab.tags); to change them, edit it and run `skenv repo apply`
 git hooks need lefthook, uv, npx and gitleaks: found lefthook, uv, npx, gitleaks; missing none
 lefthook install: hooks active
@@ -109,7 +109,7 @@ create AGENTS.md
 create .gitignore
 create .claude/settings.json
 ci github: the default, the repository has no origin; --ci overrides it
-repository templates 0.8.0 (private, ci github) set up in ~/src/my-skills
+repository templates 0.9.0 (private, ci github) set up in ~/src/my-skills
 CI jobs run on runners ubuntu-latest (repository.ci.github.runs_on); to change them, edit it and run `skenv repo apply`
 git hooks need lefthook, uv, npx and gitleaks: found lefthook, uv, npx, gitleaks; missing none
 lefthook install: hooks active
