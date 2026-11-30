@@ -25,8 +25,10 @@ it would stop Claude Code from loading this file.
   edits it).
 - The template version doubles as the skenv release that generated CI
   installs (`SKENV_VERSION` in `check.yml` and `gitlab-ci.yml`): release
-  it before any repository runs `repo upgrade`; lint changes reach CI only
-  through a new template version.
+  it before any repository runs `repo upgrade`; lint changes and new skenv
+  file keys reach CI only through a new template version, so a pull request
+  that adds a key also bumps `skenvfile.LatestTemplates`
+  (`docs/releasing.md`).
 - No backward-compatibility guarantee before 1.0: breaking CLI, config and
   file-format changes are allowed and marked `!` (see
   `docs/adr/0001-cli-and-config-framework.md`; the format of the skenv file:

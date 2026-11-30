@@ -48,6 +48,7 @@ commit.
 | Remove a dependency | [`skenv vendor remove`](commands/skenv_vendor_remove.md) | [Remove a skill](manage-skills.md#remove-a-skill) |
 | Link skills without pulling (after creating one) | [`skenv link`](commands/skenv_link.md) | [Create a skill](create-skill.md#3-make-it-available-to-your-agents) |
 | Take over skills installed another way | `skenv sync --adopt` | [Resolve conflicts](conflicts.md) |
+| Link one instruction file into Claude Code, Codex and pi | `[user.files]`, then `skenv sync` | [Share global instructions](global-instructions.md) |
 
 `--dry-run` previews `init`, `clone`, `use`, `import`, `sync`, `link`,
 `vendor` and `repo init|apply|upgrade`; its limits (fetches into the clone cache,

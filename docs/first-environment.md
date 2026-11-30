@@ -150,4 +150,6 @@ warning.
 - [Connect another machine](another-machine.md): `skenv clone <owner>/<skills-repo>`
   there.
 - [Create a skill](create-skill.md) in this repository.
+- [Share global instructions](global-instructions.md): keep the
+  instruction file of Claude Code, Codex and pi in this repository too.
 - [Enable automatic sync](autostart.md) once manual syncs work.

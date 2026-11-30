@@ -4,7 +4,7 @@ layout: home
 hero:
   name: skenv
   text: One manifest, the same agent skills on every machine.
-  tagline: Keep Claude Code, Codex and pi skills in sync from a skenv.toml in a git repository you own.
+  tagline: Keep the skills and global instructions of Claude Code, Codex and pi in sync from a skenv.toml in a git repository you own.
   actions:
     - theme: brand
       text: Install
