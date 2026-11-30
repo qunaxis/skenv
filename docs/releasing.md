@@ -4,6 +4,7 @@
 - [Commits](#commits)
 - [Versions](#versions)
 - [Cutting a release](#cutting-a-release)
+- [New skenv file keys and repository CI](#new-skenv-file-keys-and-repository-ci)
 
 ## Development
 
@@ -101,3 +102,28 @@ unversioned URLs (see [Editor support](editor-support.md)). A local
 credentials, and that push to `main` rebuilds the site as well.
 
 [`CHANGELOG.md`](../CHANGELOG.md) is generated; do not edit it by hand.
+
+## New skenv file keys and repository CI
+
+The CI that `skenv repo` generates for a skills repository installs the
+skenv release named by its `template_version` (`SKENV_VERSION` in
+`.github/workflows/check.yml` or `.gitlab-ci.yml`) and runs `skenv repo check` and
+`skenv lint` with it. A skenv that does not know a key rejects the skenv
+file, so a manifest repository can use a new key only once its
+`template_version` names a release that reads it.
+
+`skenv repo upgrade` sets `template_version` to the template version
+embedded in the installed skenv (`skenvfile.LatestTemplates`). A pull
+request that adds a key to the skenv file therefore also bumps
+`LatestTemplates` to the release that will ship the key, even when no
+template changes; [`[user.files]`](manifest.md#files) went to 0.9.0 this
+way. Then:
+
+1. Merge the pull request and cut the release (`make release`), so the
+   archive CI downloads exists.
+2. In the manifest repository, run `skenv repo upgrade` with that
+   release installed and commit the result together with the first use of
+   the key.
+
+Without the bump, `repo upgrade` leaves `template_version` at the older
+release, and CI of the manifest repository fails on the new key.

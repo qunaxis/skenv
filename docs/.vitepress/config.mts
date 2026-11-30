@@ -92,6 +92,7 @@ const everyday: DefaultTheme.SidebarItem[] = [
   { text: 'List installed skills', link: '/list-skills' },
   { text: 'Add, update and remove skills', link: '/manage-skills' },
   { text: 'Create a skill', link: '/create-skill' },
+  { text: 'Share global instructions', link: '/global-instructions' },
   { text: 'Resolve conflicts and restore backups', link: '/conflicts' },
   { text: 'Enable automatic sync', link: '/autostart' },
 ]
@@ -174,7 +175,7 @@ export default defineConfig({
         text: 'Guide',
         link: '/getting-started',
         activeMatch:
-          '^/(getting-started|first-environment|adopting|another-machine|commands$|list-skills|manage-skills|create-skill|conflicts|autostart)',
+          '^/(getting-started|first-environment|adopting|another-machine|commands$|list-skills|manage-skills|create-skill|global-instructions|conflicts|autostart)',
       },
       {
         text: 'Reference',

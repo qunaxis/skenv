@@ -51,6 +51,9 @@ into every agent that is installed there.
 - **Dependencies** are skills from other people's repositories, pinned to a
   full commit SHA and copied into the store.
 - Everything is linked into each agent's skills directory.
+- **Files** such as the global instructions of Claude Code, Codex and pi
+  are kept in the same repository and linked into the place each agent
+  reads them ([Share global instructions](docs/global-instructions.md)).
 
 Its design is guided by these mantras:
 
@@ -92,6 +95,10 @@ Its design is guided by these mantras:
   installed or not on this machine.
 - `skenv vendor add|update|remove` edit the manifest in place, keeping its
   comments and order, in TOML, YAML or JSON.
+- `[user.files]` links single files from the manifest repository into
+  place, for example one global instruction file for Claude Code, Codex and
+  pi ([share global instructions](docs/global-instructions.md));
+  `skenv doctor` checks the links.
 - Project skills: a `[project]` section pins skills into a project
   repository as committed copies, mirrors them into the directory of each
   agent, and `skenv doctor` checks them in CI

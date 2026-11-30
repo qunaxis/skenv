@@ -345,8 +345,9 @@ entry removes only the links skenv recorded there.
 ## Files
 
 `[user.files]` links single files into place, for example one instruction
-file shared by several agents. Each key is where the symlink goes, each
-value the file it points to:
+file shared by several agents (walkthrough:
+[Share global instructions between agents](global-instructions.md)). Each
+key is where the symlink goes, each value the file it points to:
 
 ```toml
 [user.files]
