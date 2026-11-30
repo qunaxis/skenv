@@ -476,7 +476,8 @@ func (e *UserScope) linkDest(target, name string) string {
 	return rel
 }
 
-// desired maps each path skenv should manage to its kind.
+// desired maps each path skenv should manage to its kind: the skills and
+// the file links.
 func (e *UserScope) desired(skills []Skill) map[string]state.Entry {
 	out := map[string]state.Entry{}
 	for _, s := range skills {
@@ -488,6 +489,9 @@ func (e *UserScope) desired(skills []Skill) map[string]state.Entry {
 		for _, t := range e.targets {
 			out[filepath.Join(t, s.Name)] = state.Entry{Kind: state.Link, Skill: s.Name}
 		}
+	}
+	for _, f := range e.files() {
+		out[f.Link] = state.Entry{Kind: state.File}
 	}
 	return out
 }

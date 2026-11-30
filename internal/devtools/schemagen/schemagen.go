@@ -263,6 +263,10 @@ func (g *gen) userDef() *Schema {
 	hosts := user.Properties.get("git_hosts")
 	hosts.AdditionalProperties = &Schema{Ref: "#/$defs/gitHost"}
 	hosts.PropertyNames = hostNames()
+	// The rule of the link paths is in skenvfile.checkFiles, not in
+	// propertyNames: the validator sometimes reports a propertyNames error
+	// at the location of a sibling table.
+	user.Properties.get("files").AdditionalProperties = &Schema{Type: "string", MinLength: 1}
 	return user
 }
 

@@ -22,6 +22,8 @@ const (
 	Link Kind = "link"
 	// VendorDir is a vendored skill directory copied into the store.
 	VendorDir Kind = "vendor"
+	// File is a symlink to a single file, from user.files; Skill is empty.
+	File Kind = "file"
 )
 
 // Entry describes one managed path.

@@ -56,6 +56,7 @@ type DoctorReport struct {
 	Store    string   `json:"store"`
 	Targets  []string `json:"targets"`
 	Skills   int      `json:"skills"`
+	Files    int      `json:"files"`
 	Issues   []Issue  `json:"issues"`
 	Warnings []string `json:"warnings"`
 }
@@ -88,6 +89,8 @@ func (e *UserScope) Doctor(asJSON bool) (int, error) {
 	want := e.desired(skills)
 
 	e.doctorLinks(skills, add)
+	e.doctorFiles(add)
+	r.Files = len(e.manifest.Files)
 	e.doctorExtra(want, add)
 	e.doctorUnmanaged(want, add)
 
@@ -260,7 +263,11 @@ func (e *UserScope) checkLink(p, dest, skill string, add func(class, skill, p, d
 }
 
 func (e *UserScope) printDoctor(r *DoctorReport, asJSON bool) (int, error) {
-	ok := fmt.Sprintf("ok: %d skills match %s (store %s, targets %s)", r.Skills, r.Manifest, r.Store, strings.Join(r.Targets, ", "))
+	files := ""
+	if r.Files > 0 {
+		files = fmt.Sprintf(" and %d files", r.Files)
+	}
+	ok := fmt.Sprintf("ok: %d skills%s match %s (store %s, targets %s)", r.Skills, files, r.Manifest, r.Store, strings.Join(r.Targets, ", "))
 	return e.printReport(r, asJSON, r.Warnings, r.Issues, ok)
 }
 

@@ -87,6 +87,14 @@ is clean, commit (hooks run the same checks where a repository has them) and `sk
 The name is lowercase letters, digits and hyphens and equals the directory
 name.
 
+## Files outside the skill directories
+
+`[user.files]` links single files, such as a global instruction file, into
+place: `"~/.claude/CLAUDE.md" = "global/AGENTS.md"` (link path → file,
+relative to the manifest). `skenv sync` creates the links, `skenv doctor`
+checks them; a file already there is a `conflict` until `sync --adopt`
+moves it to the backup directory.
+
 ## Checking a machine
 
 `skenv doctor` compares the machine with the manifest without changing

@@ -106,6 +106,7 @@ func (e *UserScope) Sync() (int, error) {
 		}
 	}
 	e.linkAll(take)
+	e.linkFiles()
 	e.prune(skills)
 	return e.finish("sync")
 }
@@ -140,6 +141,7 @@ func (e *UserScope) Link() (int, error) {
 		return ExitFatal, err
 	}
 	e.linkAll(skills)
+	e.linkFiles()
 	return e.finish("link")
 }
 
@@ -379,7 +381,7 @@ func (e *UserScope) linkAll(skills []Skill) {
 		if !e.claim(p, s.Name) {
 			continue
 		}
-		if err := e.placeSymlink(p, s.CheckoutDir, s.Name); err != nil {
+		if err := e.placeSymlink(p, s.CheckoutDir, state.Entry{Kind: state.Link, Skill: s.Name}); err != nil {
 			e.errorf("link %s: %v", e.displayPath(p), err)
 		}
 	}
@@ -395,7 +397,7 @@ func (e *UserScope) linkAll(skills []Skill) {
 			if !e.claim(p, s.Name) {
 				continue
 			}
-			if err := e.placeSymlink(p, e.linkDest(t, s.Name), s.Name); err != nil {
+			if err := e.placeSymlink(p, e.linkDest(t, s.Name), state.Entry{Kind: state.Link, Skill: s.Name}); err != nil {
 				e.errorf("link %s: %v", e.displayPath(p), err)
 			}
 		}
