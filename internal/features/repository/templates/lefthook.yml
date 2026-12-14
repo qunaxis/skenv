@@ -41,18 +41,14 @@ pre-push:
       run: skenv lint --publish
 [[- end ]]
     skill-checks:
-      # ./check of every skill changed against the upstream branch (all
-      # skills with ./check when there is no upstream yet), run from the
-      # skill directory
       run: |
-        base=$(git rev-parse --verify -q '@{upstream}' || true)
-        if [ -n "$base" ]; then
-          changed=$(git diff --name-only "$base" HEAD -- skills/ | cut -d/ -f2 | sort -u)
-        else
-          changed=$(ls skills 2>/dev/null || true)
-        fi
-        for s in $changed; do
-          [ -x "skills/$s/check" ] || continue
+        default_ref=
+        base=$(git rev-parse --verify -q '@{upstream}') || {
+          base=
+          default_ref=$(git symbolic-ref -q refs/remotes/origin/HEAD) || default_ref=
+        }
+        [[ script "changed-skills" 8 ]]
+        for s in $skills; do
           echo "== skills/$s/check"
           (cd "skills/$s" && ./check) || exit 1
         done

@@ -150,7 +150,7 @@ func TestWorkflowVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"runs-on: [self-hosted, linux, docker]", "UV_CACHE_DIR=$RUNNER_TOOL_CACHE/uv-cache", `version: "0.12.10"`, "node-version: 22", "enable-cache: false", `SKENV_VERSION: "` + skenvfile.LatestTemplates + `"`, "python: [\"3.9\", \"3.12\"]", "working-directory: skills/${{ matrix.skill }}"} {
+	for _, want := range []string{"runs-on: [self-hosted, linux, docker]", "UV_CACHE_DIR=$RUNNER_TOOL_CACHE/uv-cache", `version: "0.12.10"`, "node-version: 22", "enable-cache: false", `SKENV_VERSION: "` + skenvfile.LatestTemplates + `"`, "python: [\"3.9\", \"3.12\"]", "fail-fast: false", "workflow_dispatch:", "schedule:", "git merge-base"} {
 		if !strings.Contains(private, want) {
 			t.Errorf("private workflow lacks %q", want)
 		}
@@ -599,11 +599,8 @@ func TestGitLabPipeline(t *testing.T) {
 	}
 }
 
-// The changed-skills script of the GitLab pipeline, run with bash as GitLab
-// runs it: a merge request against its diff base, a push against the
-// previous head, a first push (all-zero or empty before-SHA, or one not in
-// the history) runs every skill with ./check.
-func TestGitLabChangedSkills(t *testing.T) {
+// Exercise the rendered jobs and hook against the same commit history.
+func TestChangedSkills(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not found")
@@ -627,7 +624,7 @@ func TestGitLabChangedSkills(t *testing.T) {
 	home := t.TempDir()
 	var gitEnv []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "CI_") {
+		if !strings.HasPrefix(kv, "CI_") && !strings.HasPrefix(kv, "GITHUB_") {
 			gitEnv = append(gitEnv, kv)
 		}
 	}
@@ -667,6 +664,13 @@ func TestGitLabChangedSkills(t *testing.T) {
 	skill("beta", true, "b2\n")
 	git("add", "-A")
 	git("commit", "--quiet", "-m", "third")
+	git("switch", "-q", "-c", "trunk", second)
+	skill("alpha", true, "other branch\n")
+	git("add", "-A")
+	git("commit", "--quiet", "-m", "trunk only")
+	git("update-ref", "refs/remotes/origin/trunk", "HEAD")
+	git("switch", "-q", "main")
+	git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
 
 	run := func(vars ...string) string {
 		t.Helper()
@@ -689,15 +693,112 @@ func TestGitLabChangedSkills(t *testing.T) {
 		{"merge request", []string{"CI_PIPELINE_SOURCE=merge_request_event", "CI_MERGE_REQUEST_DIFF_BASE_SHA=" + second, "CI_COMMIT_BEFORE_SHA=" + zero}, "beta"},
 		{"merge request over two commits", []string{"CI_PIPELINE_SOURCE=merge_request_event", "CI_MERGE_REQUEST_DIFF_BASE_SHA=" + first, "CI_COMMIT_BEFORE_SHA=" + zero}, "alpha beta"},
 		{"merged results", []string{"CI_PIPELINE_SOURCE=merge_request_event", "CI_MERGE_REQUEST_TARGET_BRANCH_SHA=" + second, "CI_MERGE_REQUEST_DIFF_BASE_SHA=" + first}, "beta"},
-		{"push", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BEFORE_SHA=" + first}, "alpha beta"},
-		{"push of one commit", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BEFORE_SHA=" + second}, "beta"},
-		{"first push", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BEFORE_SHA=" + zero}, "alpha beta"},
+		{"push", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_COMMIT_BEFORE_SHA=" + first}, "alpha beta"},
+		{"push of one commit", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_COMMIT_BEFORE_SHA=" + second}, "beta"},
+		{"first branch push", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_DEFAULT_BRANCH=trunk", "CI_COMMIT_BEFORE_SHA=" + zero}, "beta"},
+		{"first push", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_COMMIT_BEFORE_SHA=" + zero}, "alpha beta"},
 		{"no before-SHA", []string{"CI_PIPELINE_SOURCE=web"}, "alpha beta"},
-		{"before-SHA not in the history", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BEFORE_SHA=" + strings.Repeat("1", 40)}, "alpha beta"},
+		{"before-SHA not in the history", []string{"CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_COMMIT_BEFORE_SHA=" + strings.Repeat("1", 40)}, "alpha beta"},
 	} {
 		if got := run(c.vars...); got != c.want {
 			t.Errorf("%s: skills = %q, want %q", c.name, got, c.want)
 		}
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct{ ID, Run string }
+		}
+	}
+	var hook struct {
+		PrePush struct {
+			Commands map[string]struct{ Run string }
+		} `yaml:"pre-push"`
+	}
+	for i, target := range []any{&hook, &workflow} {
+		body, err := render(&skenvfile.Repository{TemplateVersion: skenvfile.LatestTemplates, Visibility: "public"}, items[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := yaml.Unmarshal([]byte(body), target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script = hook.PrePush.Commands["skill-checks"].Run
+	if got := run(); got != "beta" {
+		t.Errorf("no upstream selected %q", got)
+	}
+	output := "GITHUB_OUTPUT=" + filepath.Join(home, "output")
+	for _, step := range workflow.Jobs["changes"].Steps {
+		if step.ID == "duplicate" {
+			t.Run("duplicate", func(t *testing.T) {
+				if _, err := exec.LookPath("python3"); err != nil {
+					t.Skip("python3 not found")
+				}
+				for _, status := range []string{"queued", "in_progress", "cancelled", "completed"} {
+					file := filepath.Join(t.TempDir(), "output")
+					write(t, file, "")
+					mock := `curl() { echo '{"workflow_runs":[{"head_repository":{"full_name":"example/repo"},"head_branch":"topic","head_sha":"abc","status":"` + status + `"}]}'; }
+`
+					cmd := exec.Command(bash, "-eo", "pipefail", "-c", mock+step.Run)
+					cmd.Dir = repo
+					cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + file,
+						"GITHUB_REPOSITORY=example/repo", "GITHUB_REF_NAME=topic", "GITHUB_SHA=abc"}
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("%v: %s", err, out)
+					}
+					if skip := read(t, file) == "skip=true\n"; skip != (status == "queued" || status == "in_progress") {
+						t.Errorf("status %s: skip=%t", status, skip)
+					}
+				}
+			})
+		}
+		if step.ID == "pick" {
+			script = step.Run
+		}
+	}
+	push := []string{output, "GITHUB_EVENT_NAME=push", "GITHUB_REF_TYPE=branch", "DEFAULT_BRANCH=trunk", "BEFORE=" + zero}
+	for _, c := range []struct {
+		vars []string
+		want string
+	}{
+		{append(push, "GITHUB_REF_NAME=topic"), "beta"},
+		{append(push, "GITHUB_REF_NAME=trunk"), "alpha beta"},
+		{[]string{output, "GITHUB_EVENT_NAME=pull_request", "PR_BASE=" + second}, "beta"},
+		{[]string{output, "GITHUB_EVENT_NAME=schedule"}, "alpha beta"},
+		{[]string{output, "GITHUB_EVENT_NAME=workflow_dispatch"}, "alpha beta"},
+	} {
+		if got := run(c.vars...); got != c.want {
+			t.Errorf("%v selected %q, want %q", c.vars, got, c.want)
+		}
+	}
+	write(t, filepath.Join(repo, "README.md"), "docs\n")
+	git("add", "-A")
+	git("commit", "--quiet", "-m", "docs")
+	if got := run(output, "GITHUB_EVENT_NAME=pull_request", "PR_BASE=HEAD^"); got != "" {
+		t.Errorf("README change selected %q", got)
+	}
+	script = strings.Join(doc.Scripts["changed-skills"], "\n")
+	write(t, filepath.Join(repo, "requirements-dev.txt"), "dep\n")
+	git("add", "-A")
+	git("commit", "--quiet", "-m", "shared")
+	if got := run("CI_PIPELINE_SOURCE=push", "CI_COMMIT_BRANCH=topic", "CI_COMMIT_BEFORE_SHA="+second); got != "alpha beta" {
+		t.Errorf("shared change selected %q", got)
+	}
+	write(t, filepath.Join(repo, "skills/alpha/check"), "#!/bin/sh\ntouch ../../dirty\nexit 1\n")
+	write(t, filepath.Join(repo, "skills/beta/check"), `#!/bin/sh
+test ! -e ../../dirty && echo "clean $CHECK_PYTHON $UV_PYTHON"
+`)
+	git("add", "-A")
+	git("commit", "--quiet", "-m", "checks")
+	step := workflow.Jobs["skills"].Steps
+	cmd := exec.Command(bash, "-e", "-c", step[len(step)-1].Run)
+	cmd.Dir, cmd.Env = repo, append(slices.Clone(gitEnv), "skills=alpha beta", "PYTHON=3.12")
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "clean 3.12 3.12") || !strings.Contains(string(out), "failed on Python 3.12: alpha") {
+		t.Fatalf("grouped checks: %v, %s", err, out)
+	}
+	if strings.Count(git("worktree", "list", "--porcelain"), "worktree ") != 1 {
+		t.Error("left temporary worktrees")
 	}
 }
 

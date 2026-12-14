@@ -1,3 +1,3 @@
 exit 2
-pull ~/src/skills (140f433 → 4ac483e)
+pull ~/src/skills (1233014 → fa6b3ee)
 skenv: manifest ~/src/skills/skenv.toml: toml: line 1: expected '.' or '=', but got '[' instead

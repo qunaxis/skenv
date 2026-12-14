@@ -276,8 +276,7 @@ origin URL is never printed; the output only says what decided.
 
 ### What the pipeline runs
 
-Both pipelines run the same checks, on every push and every pull or merge
-request:
+Both pipelines check pushes and pull or merge requests.
 
 | Check                                   | GitHub Actions job | GitLab CI job      |
 | --------------------------------------- | ------------------ | ------------------ |
@@ -285,7 +284,7 @@ request:
 | gitleaks over the whole history         | `gitleaks`         | `gitleaks`         |
 | `skenv lint --publish` (public only)    | `gitleaks`         | `gitleaks`         |
 | ruff format and check, pyright, shellcheck, markdownlint | `lint` | `lint`         |
-| `check` of changed skills, Python 3.9 and 3.12 | `changes` + `skills` (matrix skill × Python) | `skills` (matrix over Python, the changed skills in turn) |
+| `check` of changed skills, Python 3.9 and 3.12 | `changes` + `skills` (matrix over Python) | `skills` (matrix over Python, the changed skills in turn) |
 
 Every tool version is pinned in the templates and changes only with a new
 template version:
@@ -305,19 +304,19 @@ template version:
 
 ```text [GitHub Actions]
 .github/workflows/check.yml
-- on: push, pull_request
+- on: push, pull_request, workflow_dispatch and Mondays at 04:17 UTC
 - private: runs-on = runs_on; setup actions run with caching off, uv's cache
   and Python builds in $RUNNER_TOOL_CACHE (the runner's shared tool cache,
   not the Actions storage quota)
 - public: runs-on ubuntu-latest
 - skills with ./check are found in a `changes` job, then a matrix job runs
-  each skill on Python 3.9 and 3.12
+  the selected checks once per Python version (3.9 and 3.12)
 ```
 
 ```text [GitLab CI]
 .gitlab-ci.yml
 - workflow rules: merge request pipelines; branch pipelines only for
-  branches without an open merge request (no duplicate pipelines); tags
+  pushes to the default branch or branches without an open merge request; tags
 - every job runs in the node:22-bookworm image: the runner needs the Docker
   (or Kubernetes) executor; tools are downloaded at the pinned versions
 - GIT_DEPTH 0: the full history, for gitleaks and the changed skills
@@ -375,34 +374,40 @@ tags of `tags` (the default expects `self-hosted`, `linux` and `docker`).
 
 ### Changed skills
 
-A skill's `check` runs when a file under `skills/<name>/` changed. The base
-of the comparison:
+CI and the pre-push hook run executable `skills/<name>/check` files for
+skills whose directories changed. Edits to `README.md` or `docs/` alone
+select no skills. Changes elsewhere outside skill directories, including
+`requirements-dev.txt`, shared scripts and CI configuration, select all skills.
 
-::: code-group
+| Event | Compare `HEAD` with |
+| --- | --- |
+| GitHub pull request | `github.event.pull_request.base.sha` |
+| GitLab merge request | Target branch SHA in merged results pipelines, otherwise `CI_MERGE_REQUEST_DIFF_BASE_SHA` |
+| Push to an existing branch | Previous tip from `github.event.before` or `CI_COMMIT_BEFORE_SHA` |
+| First push to a non-default branch (all-zero previous tip) | The merge base with the remote default branch |
+| Local pre-push | The upstream branch, or the merge base with `origin/HEAD` if no upstream is set |
 
-```text [GitHub Actions]
-pull request   github.event.pull_request.base.sha
-push           github.event.before
-fallback       every skill with ./check when the base is empty, all zeros
-               (first push of a branch) or not in the history
-```
+If the base is missing or Git cannot resolve it, all checks run. Tags,
+manual runs and scheduled runs also check all skills. GitHub runs the full
+suite every Monday at 04:17 UTC. On GitLab, set up a pipeline schedule
+on the default branch for the same coverage.
 
-```text [GitLab CI]
-merge request  CI_MERGE_REQUEST_TARGET_BRANCH_SHA in merged results
-               pipelines, else CI_MERGE_REQUEST_DIFF_BASE_SHA
-               (CI_PIPELINE_SOURCE = merge_request_event)
-push           CI_COMMIT_BEFORE_SHA
-fallback       every skill with ./check when the base is empty, all zeros
-               (first push of a branch, tags, scheduled or manual
-               pipelines) or not in the history
-```
+On GitHub, a branch push can coincide with a pull request. The push skips
+its two skill jobs if the same workflow already has a queued or running
+pull request for that repository, branch and commit. This optimization
+uses Python 3 and read access to Actions. If either is unavailable or the
+pull request run has yet to appear, the push checks proceed. Default
+branch pushes, lint and secret scans always run.
 
-:::
+The selection log shows the base and the list, for example
+`all=false base=4f2c… skills=[write-tests]`. With an empty list, GitHub
+skips both skill jobs and GitLab exits before installing uv.
 
-The job log prints the base and the list, for example
-`all=false base=4f2c… skills=[write-tests]`. On GitHub the matrix job is
-skipped when no skill changed; on GitLab the two `skills` jobs still start
-and finish without running a check.
+Each Python job sets up its tools once and runs the selected checks in
+turn. Each check gets a clean Git worktree and a separate process. The
+runner and tool caches are shared. If a check fails, the job continues
+and lists the failed skills at the end. When upgrading, replace any
+required per-skill GitHub checks with `skills (py3.9)` and `skills (py3.12)`.
 
 ### Public repositories: the stop-list
 
@@ -760,11 +765,9 @@ A finding names the stop-list line, never the phrase: run
 
 ## Skill tests
 
-An executable `skills/<name>/check` runs from the skill directory, in CI for
-skills changed in the pull or merge request (against the base) or push
-(against the previous head; all skills on a first push, see
-[Changed skills](#changed-skills)) and in pre-push for skills changed
-against the upstream branch. CI sets `CHECK_PYTHON` and `UV_PYTHON` to 3.9
+CI and the pre-push hook run `skills/<name>/check` from the skill directory.
+See [Changed skills](#changed-skills) for selection rules. CI sets
+`CHECK_PYTHON` and `UV_PYTHON` to 3.9
 and 3.12. Third-party Python imports for pyright go to
 `requirements-dev.txt`.
 

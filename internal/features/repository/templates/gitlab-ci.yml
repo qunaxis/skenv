@@ -14,7 +14,7 @@ workflow:
   # open merge request, so a push does not start two pipelines; tags.
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG
@@ -66,32 +66,18 @@ default:
       uv --version
   changed-skills: &changed-skills
     - |
-      # Skills with an executable ./check that changed: a merge request
-      # against CI_MERGE_REQUEST_TARGET_BRANCH_SHA in merged results
-      # pipelines (HEAD is the merge commit), else against
-      # CI_MERGE_REQUEST_DIFF_BASE_SHA; a push against
-      # CI_COMMIT_BEFORE_SHA; a base that is empty, all zeros or not in the
-      # history (first push of a branch, tags, scheduled pipelines): every
-      # skill with ./check.
-      if [ "${CI_PIPELINE_SOURCE:-}" = merge_request_event ]; then
+      base=
+      default_ref=
+      if [ "$CI_PIPELINE_SOURCE" = merge_request_event ]; then
         base=${CI_MERGE_REQUEST_TARGET_BRANCH_SHA:-${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}}
-      else
+      elif [ "$CI_PIPELINE_SOURCE" = push ] && [ -n "${CI_COMMIT_BRANCH:-}" ]; then
         base=${CI_COMMIT_BEFORE_SHA:-}
+        if [ "$base" = 0000000000000000000000000000000000000000 ] &&
+           [ -n "${CI_DEFAULT_BRANCH:-}" ] && [ "$CI_COMMIT_BRANCH" != "$CI_DEFAULT_BRANCH" ]; then
+          default_ref="refs/remotes/origin/$CI_DEFAULT_BRANCH"
+        fi
       fi
-      all=false
-      if [ -z "$base" ] || [ -z "$(printf '%s' "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-        all=true
-      fi
-      if $all; then
-        candidates=$(ls skills 2>/dev/null || true)
-      else
-        candidates=$(git diff --name-only "$base" HEAD -- skills/ | cut -d/ -f2 | sort -u)
-      fi
-      skills=""
-      for s in $candidates; do
-        if [ -x "skills/$s/check" ]; then skills="${skills:+$skills }$s"; fi
-      done
-      echo "all=$all base=${base:-<none>} skills=[$skills]"
+      [[ script "changed-skills" 6 ]]
 
 skenv:
   timeout: 15m
@@ -160,17 +146,8 @@ skills:
     matrix:
       - PYTHON: ["3.9", "3.12"]
   script:
-    - *install-uv
     - *changed-skills
+    - if [ -z "$skills" ]; then exit 0; fi
+    - *install-uv
     - |
-      # ./check of every changed skill, from the skill directory; all of them
-      # run, the job fails if any fails.
-      failed=""
-      for s in $skills; do
-        echo "== skills/$s/check (Python $PYTHON)"
-        (cd "skills/$s" && CHECK_PYTHON="$PYTHON" UV_PYTHON="$PYTHON" ./check) || failed="$failed $s"
-      done
-      if [ -n "$failed" ]; then
-        echo "failed:$failed"
-        exit 1
-      fi
+      [[ script "run-checks" 6 ]]
