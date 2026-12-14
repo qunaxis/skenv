@@ -153,7 +153,11 @@ func render(c *skenvfile.Repository, it item) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	t, err := template.New(it.Template).Delims("[[", "]]").Option("missingkey=error").Parse(string(raw))
+	script := func(name string, spaces int) (string, error) {
+		body, err := templates.ReadFile("templates/" + name + ".sh")
+		return strings.ReplaceAll(strings.TrimSpace(string(body)), "\n", "\n"+strings.Repeat(" ", spaces)), err
+	}
+	t, err := template.New(it.Template).Funcs(template.FuncMap{"script": script}).Delims("[[", "]]").Option("missingkey=error").Parse(string(raw))
 	if err != nil {
 		return "", err
 	}
